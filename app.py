@@ -22,8 +22,8 @@ if "theme" not in st.session_state:
     st.session_state.theme = "Light"
 
 with st.sidebar:
-    st.markdown("<h1 style='text-align: center;'>🎨 Chromify AI</h1>", unsafe_allow_html=True)
-    st.markdown("<p style='text-align: center; color: gray; font-size: 14px;'>AI Image Colorization System</p>", unsafe_allow_html=True)
+    st.markdown("<h1 style='text-align: center; margin-bottom: 0;'>🎨 Chromify AI</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align: center; color: #6B7280; font-size: 14px;'>AI Image Colorization System</p>", unsafe_allow_html=True)
     st.divider()
 
     theme = st.radio(
@@ -38,19 +38,20 @@ with st.sidebar:
     st.markdown("### ℹ️ About")
     st.info("Upload a grayscale image and let our Deep Learning model bring it to life with vibrant colors.")
 
+# Define Color Palettes based on Theme
 if theme == "Dark":
     bg_color = "#0E1117"
     card_bg = "#1E232E"
     text_color = "#FAFAFA"
     muted_text = "#A0AABF"
-    accent = "#8B5CF6"
+    accent = "#8B5CF6" # Purple
     border_color = "#2D3748"
 else:
     bg_color = "#F9FAFB"
     card_bg = "#FFFFFF"
     text_color = "#111827"
     muted_text = "#6B7280"
-    accent = "#6D28D9"
+    accent = "#6D28D9" # Purple
     border_color = "#E5E7EB"
 
 # ==========================================
@@ -128,19 +129,35 @@ st.markdown(f"""
         box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }}
 
-    /* File Uploader Customization */
+    /* --- FIXED FILE UPLOADER CSS --- */
     [data-testid="stFileUploader"] {{
-        background-color: {card_bg};
-        border: 2px dashed {border_color};
+        background-color: {card_bg} !important;
+        border: 2px dashed {border_color} !important;
         border-radius: 12px;
-        padding: 20px;
+        padding: 20px !important;
         transition: all 0.3s ease;
     }}
     [data-testid="stFileUploader"]:hover {{
-        border-color: {accent};
+        border-color: {accent} !important;
+    }}
+    
+    [data-testid="stFileUploader"] div {{
+        color: {text_color} !important;
+    }}
+    
+    [data-testid="stFileUploader"] button {{
+        background-color: {bg_color} !important;
+        color: {text_color} !important;
+        border: 1px solid {border_color} !important;
+        border-radius: 8px !important;
+    }}
+    
+    [data-testid="stFileUploader"] button:hover {{
+        border-color: {accent} !important;
+        color: {accent} !important;
     }}
 
-    /* Buttons */
+    /* Main Buttons */
     .stButton > button {{
         background-color: {accent};
         color: white;
@@ -185,7 +202,6 @@ st.markdown(f"""
         border-radius: 8px;
     }}
 
-    /* Hide default Streamlit spacing */
     .element-container {{
         margin-bottom: 1rem;
     }}
@@ -238,28 +254,39 @@ st.markdown(f"""
 # 7. IMAGE UPLOAD SECTION
 # ==========================================
 st.markdown("### 📤 Upload Image")
+
+# Yahan humne saari common image types add kar di hain
 uploaded_file = st.file_uploader(
     "Drag and drop your grayscale image here",
-    type=["jpg", "jpeg", "png"],
-    help="Supported formats: JPG, JPEG, PNG. Max size: 200MB"
+    type=["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "jfif", "heic"],
+    help="Supported formats: JPG, JPEG, PNG, WEBP, BMP, TIFF. (Other formats are also auto-detected)."
 )
 
 # ==========================================
 # 8. IMAGE COLORIZATION
 # ==========================================
 if uploaded_file is not None:
-    grayscale_image = Image.open(uploaded_file).convert("L")
-    original_size = grayscale_image.size
-    
-    # Preprocess
-    resized_image = grayscale_image.resize((256, 256))
-    image_array = np.array(resized_image, dtype=np.float32) / 255.0
-    model_input = np.expand_dims(image_array, axis=(0, -1))
+    try:
+        # Open image, convert to RGB first (to handle transparent webp/pngs), then to L (grayscale)
+        image = Image.open(uploaded_file)
+        
+        # Agar image RGBA (transparent) hai to usko RGB background pe le aao
+        if image.mode in ("RGBA", "P"):
+            background = Image.new("RGB", image.size, (255, 255, 255))
+            background.paste(image, mask=image.split()[3] if image.mode == "RGBA" else None)
+            image = background
 
-    st.success("✅ Image uploaded successfully! Click below to colorize.")
+        grayscale_image = image.convert("L")
+        original_size = grayscale_image.size
+        
+        # Preprocess
+        resized_image = grayscale_image.resize((256, 256))
+        image_array = np.array(resized_image, dtype=np.float32) / 255.0
+        model_input = np.expand_dims(image_array, axis=(0, -1))
 
-    if st.button("✨ Generate Colorized Image", use_container_width=True):
-        try:
+        st.success(f"✅ Image uploaded successfully! ({uploaded_file.name})")
+        
+        if st.button("✨ Generate Colorized Image", use_container_width=True):
             with st.spinner("🎨 AI is painting your image... Please wait."):
                 model = load_model()
                 prediction = model.predict(model_input, verbose=0)
@@ -276,11 +303,11 @@ if uploaded_file is not None:
 
             with col1:
                 st.markdown("**Original (Grayscale)**")
-                st.image(grayscale_image, use_container_width=True, output_format="PNG")
+                st.image(grayscale_image, use_container_width=True)
 
             with col2:
                 st.markdown("**AI Generated (Colorized)**")
-                st.image(colorized_image, use_container_width=True, output_format="PNG")
+                st.image(colorized_image, use_container_width=True)
 
             # Download Result
             buffer = io.BytesIO()
@@ -294,9 +321,9 @@ if uploaded_file is not None:
                 mime="image/png",
                 use_container_width=True
             )
-
-        except Exception as error:
-            st.error(f"❌ Unable to process image: {error}")
+            
+    except Exception as error:
+        st.error(f"❌ Unable to process image. Please ensure it is a valid image file. Error: {error}")
 
 # ==========================================
 # 9. FOOTER
