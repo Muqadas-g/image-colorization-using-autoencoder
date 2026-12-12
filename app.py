@@ -5,11 +5,9 @@ from PIL import Image
 from pathlib import Path
 import io
 
-
 # ==========================================
 # 1. PAGE CONFIGURATION
 # ==========================================
-
 st.set_page_config(
     page_title="Chromify AI | Image Colorization",
     page_icon="🎨",
@@ -17,118 +15,189 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-
 # ==========================================
 # 2. THEME SETTINGS
 # ==========================================
-
 if "theme" not in st.session_state:
     st.session_state.theme = "Light"
 
 with st.sidebar:
-    st.title("🎨 Chromify AI")
-    st.caption("AI Image Colorization System")
+    st.markdown("<h1 style='text-align: center;'>🎨 Chromify AI</h1>", unsafe_allow_html=True)
+    st.markdown("<p style='text-align: center; color: gray; font-size: 14px;'>AI Image Colorization System</p>", unsafe_allow_html=True)
     st.divider()
 
     theme = st.radio(
         "Choose Appearance",
         ["Light", "Dark"],
-        index=0 if st.session_state.theme == "Light" else 1
+        index=0 if st.session_state.theme == "Light" else 1,
+        horizontal=True
     )
-
     st.session_state.theme = theme
-
+    
+    st.divider()
+    st.markdown("### ℹ️ About")
+    st.info("Upload a grayscale image and let our Deep Learning model bring it to life with vibrant colors.")
 
 if theme == "Dark":
-    bg = "#0F172A"
-    card = "#1E293B"
-    text = "#F8FAFC"
-    muted = "#CBD5E1"
-    accent = "#A78BFA"
+    bg_color = "#0E1117"
+    card_bg = "#1E232E"
+    text_color = "#FAFAFA"
+    muted_text = "#A0AABF"
+    accent = "#8B5CF6"
+    border_color = "#2D3748"
 else:
-    bg = "#F8FAFC"
-    card = "#FFFFFF"
-    text = "#172033"
-    muted = "#64748B"
-    accent = "#7C3AED"
-
+    bg_color = "#F9FAFB"
+    card_bg = "#FFFFFF"
+    text_color = "#111827"
+    muted_text = "#6B7280"
+    accent = "#6D28D9"
+    border_color = "#E5E7EB"
 
 # ==========================================
-# 3. CUSTOM CSS
+# 3. CUSTOM CSS (Professional UI)
 # ==========================================
-
 st.markdown(f"""
 <style>
+    /* Hide Streamlit default header and footer */
+    #MainMenu {{visibility: hidden;}}
+    footer {{visibility: hidden;}}
+    header {{visibility: hidden;}}
 
-.stApp {{
-    background-color: {bg};
-    color: {text};
-}}
+    /* Global Font */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    html, body, [class*="css"] {{
+        font-family: 'Inter', sans-serif;
+    }}
 
-.block-container {{
-    max-width: 1150px;
-    padding-top: 2rem;
-}}
+    /* Main Background */
+    .stApp {{
+        background-color: {bg_color};
+        color: {text_color};
+    }}
 
-.hero {{
-    background: {card};
-    border: 1px solid {accent};
-    border-radius: 20px;
-    padding: 35px 20px;
-    text-align: center;
-    margin-bottom: 30px;
-}}
+    /* Container Spacing */
+    .block-container {{
+        max-width: 1100px;
+        padding-top: 3rem;
+        padding-bottom: 3rem;
+    }}
 
-.hero h1 {{
-    color: {accent};
-    font-size: 42px;
-    font-weight: 800;
-}}
+    /* Typography */
+    h1, h2, h3 {{
+        color: {text_color};
+        font-weight: 700;
+        letter-spacing: -0.02em;
+    }}
+    p, label {{
+        color: {muted_text};
+        font-size: 16px;
+    }}
 
-.hero p {{
-    color: {muted};
-    font-size: 17px;
-}}
+    /* Hero Section */
+    .hero-container {{
+        background: linear-gradient(135deg, {card_bg} 0%, {bg_color} 100%);
+        border: 1px solid {border_color};
+        border-radius: 16px;
+        padding: 40px 30px;
+        text-align: center;
+        margin-bottom: 40px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    }}
+    .hero-title {{
+        font-size: 48px;
+        font-weight: 800;
+        background: -webkit-linear-gradient({accent}, {text_color});
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        margin-bottom: 10px;
+    }}
+    .hero-subtitle {{
+        font-size: 18px;
+        font-weight: 500;
+        color: {muted_text};
+        margin-bottom: 20px;
+    }}
 
-.info-card {{
-    background: {card};
-    padding: 22px;
-    border-radius: 15px;
-    border: 1px solid {accent};
-    margin-bottom: 20px;
-}}
+    /* Card Styles */
+    .modern-card {{
+        background-color: {card_bg};
+        border: 1px solid {border_color};
+        border-radius: 12px;
+        padding: 24px;
+        margin-bottom: 24px;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }}
 
-h2, h3, p, label {{
-    color: {text};
-}}
+    /* File Uploader Customization */
+    [data-testid="stFileUploader"] {{
+        background-color: {card_bg};
+        border: 2px dashed {border_color};
+        border-radius: 12px;
+        padding: 20px;
+        transition: all 0.3s ease;
+    }}
+    [data-testid="stFileUploader"]:hover {{
+        border-color: {accent};
+    }}
 
-.stButton button {{
-    background-color: {accent};
-    color: white;
-    border-radius: 10px;
-    border: none;
-    font-weight: bold;
-    min-height: 45px;
-}}
+    /* Buttons */
+    .stButton > button {{
+        background-color: {accent};
+        color: white;
+        border-radius: 8px;
+        border: none;
+        font-weight: 600;
+        font-size: 16px;
+        padding: 12px 24px;
+        transition: all 0.3s ease;
+        width: 100%;
+    }}
+    .stButton > button:hover {{
+        background-color: {text_color};
+        color: {card_bg};
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
+    }}
 
-.stButton button:hover {{
-    border: 1px solid {accent};
-    color: {text};
-}}
+    /* Download Button */
+    .stDownloadButton > button {{
+        background-color: transparent;
+        color: {accent};
+        border: 2px solid {accent};
+        border-radius: 8px;
+        font-weight: 600;
+        width: 100%;
+    }}
+    .stDownloadButton > button:hover {{
+        background-color: {accent};
+        color: white;
+    }}
 
+    /* Image Result Cards */
+    .image-card {{
+        background-color: {card_bg};
+        border: 1px solid {border_color};
+        border-radius: 12px;
+        padding: 15px;
+        text-align: center;
+    }}
+    .image-card img {{
+        border-radius: 8px;
+    }}
+
+    /* Hide default Streamlit spacing */
+    .element-container {{
+        margin-bottom: 1rem;
+    }}
 </style>
 """, unsafe_allow_html=True)
-
 
 # ==========================================
 # 4. LOAD TRAINED AUTOENCODER MODEL
 # ==========================================
-
-@st.cache_resource
+@st.cache_resource(show_spinner=False)
 def load_model():
-
     base_path = Path(__file__).parent
-
     best_model = base_path / "best_colorization_model.keras"
     saved_model = base_path / "colorization_autoencoder.keras"
 
@@ -137,152 +206,87 @@ def load_model():
     elif saved_model.exists():
         model_path = saved_model
     else:
-        raise FileNotFoundError("Trained model file not found.")
+        raise FileNotFoundError("⚠️ Trained model file not found. Please ensure the .keras file is in the same folder.")
 
     return tf.keras.models.load_model(model_path)
-
 
 # ==========================================
 # 5. APPLICATION HEADER
 # ==========================================
-
 st.markdown("""
-<div class="hero">
-
-    <h1>🎨 Chromify AI</h1>
-
-    <p><b>AI-Powered Image Colorization</b></p>
-
-    <p>
-    Bring black-and-white images to life with
-    Deep Learning technology.
-    </p>
-
-    <p>Developed by Muqadas-g</p>
-
+<div class="hero-container">
+    <div class="hero-title">Chromify AI</div>
+    <div class="hero-subtitle">Bring your black-and-white memories to life.</div>
+    <p style="font-size: 14px; margin-top: 15px;">Powered by Deep Learning & Convolutional Autoencoders</p>
 </div>
 """, unsafe_allow_html=True)
-
 
 # ==========================================
 # 6. PROJECT INTRODUCTION
 # ==========================================
-
-st.markdown("## Welcome to Chromify AI")
-
-st.markdown("""
-<div class="info-card">
-
-This application uses a Convolutional Autoencoder
-to convert grayscale images into colorful RGB images.
-
-Upload a black-and-white image, generate its colorized
-version, and download the result.
-
+st.markdown("### 📖 How it works")
+st.markdown(f"""
+<div class="modern-card">
+    <p style="margin: 0;">
+        This application uses a <b>Convolutional Autoencoder</b> to convert grayscale images into vibrant RGB images. 
+        Simply upload a black-and-white photo, and our AI will predict the most likely colors for every pixel.
+    </p>
 </div>
 """, unsafe_allow_html=True)
-
 
 # ==========================================
 # 7. IMAGE UPLOAD SECTION
 # ==========================================
-
-st.markdown("## 📤 Upload Your Image")
-
+st.markdown("### 📤 Upload Image")
 uploaded_file = st.file_uploader(
-    "Drop your grayscale image here or browse files",
+    "Drag and drop your grayscale image here",
     type=["jpg", "jpeg", "png"],
-    help="Supported formats: JPG, JPEG and PNG"
+    help="Supported formats: JPG, JPEG, PNG. Max size: 200MB"
 )
-
 
 # ==========================================
 # 8. IMAGE COLORIZATION
 # ==========================================
-
 if uploaded_file is not None:
-
     grayscale_image = Image.open(uploaded_file).convert("L")
-
     original_size = grayscale_image.size
-
+    
+    # Preprocess
     resized_image = grayscale_image.resize((256, 256))
+    image_array = np.array(resized_image, dtype=np.float32) / 255.0
+    model_input = np.expand_dims(image_array, axis=(0, -1))
 
-    image_array = np.array(
-        resized_image,
-        dtype=np.float32
-    ) / 255.0
+    st.success("✅ Image uploaded successfully! Click below to colorize.")
 
-    model_input = np.expand_dims(
-        image_array,
-        axis=(0, -1)
-    )
-
-    st.success("Image uploaded successfully!")
-
-    if st.button(
-        "✨ Generate Colorized Image",
-        use_container_width=True
-    ):
-
+    if st.button("✨ Generate Colorized Image", use_container_width=True):
         try:
-
-            with st.spinner("Chromify AI is processing your image..."):
-
+            with st.spinner("🎨 AI is painting your image... Please wait."):
                 model = load_model()
+                prediction = model.predict(model_input, verbose=0)
+                
+                output_image = np.clip(prediction[0] * 255, 0, 255).astype(np.uint8)
+                colorized_image = Image.fromarray(output_image).resize(original_size)
 
-                prediction = model.predict(
-                    model_input,
-                    verbose=0
-                )
-
-                output_image = np.clip(
-                    prediction[0] * 255,
-                    0,
-                    255
-                ).astype(np.uint8)
-
-                colorized_image = Image.fromarray(output_image)
-
-                colorized_image = colorized_image.resize(
-                    original_size
-                )
-
-            st.success("Your colorized image is ready!")
+            st.success("🎉 Your colorized image is ready!")
 
             # Display Results
-
-            st.markdown("## 🖼️ Colorization Results")
-
-            col1, col2 = st.columns(2)
+            st.markdown("### 🖼️ Results")
+            
+            col1, col2 = st.columns(2, gap="large")
 
             with col1:
-
-                st.markdown("### Original Image")
-
-                st.image(
-                    grayscale_image,
-                    use_container_width=True
-                )
+                st.markdown("**Original (Grayscale)**")
+                st.image(grayscale_image, use_container_width=True, output_format="PNG")
 
             with col2:
-
-                st.markdown("### AI Generated Image")
-
-                st.image(
-                    colorized_image,
-                    use_container_width=True
-                )
+                st.markdown("**AI Generated (Colorized)**")
+                st.image(colorized_image, use_container_width=True, output_format="PNG")
 
             # Download Result
-
             buffer = io.BytesIO()
-
-            colorized_image.save(
-                buffer,
-                format="PNG"
-            )
-
+            colorized_image.save(buffer, format="PNG")
+            
+            st.write("") # Spacer
             st.download_button(
                 label="⬇️ Download Colorized Image",
                 data=buffer.getvalue(),
@@ -292,25 +296,15 @@ if uploaded_file is not None:
             )
 
         except Exception as error:
-
-            st.error(f"Unable to process image: {error}")
-
+            st.error(f"❌ Unable to process image: {error}")
 
 # ==========================================
 # 9. FOOTER
 # ==========================================
-
 st.divider()
-
-st.markdown(
-    """
-    <div style="text-align:center; padding:15px;">
-
-    <b>Chromify AI</b><br>
-    AI-Powered Image Colorization Application<br>
+st.markdown(f"""
+<div style="text-align:center; padding:20px; color: {muted_text}; font-size: 14px;">
+    <b>Chromify AI</b> &copy; 2024<br>
     Built with Python, TensorFlow and Streamlit
-
-    </div>
-    """,
-    unsafe_allow_html=True
-)
+</div>
+""", unsafe_allow_html=True)
