@@ -59,31 +59,26 @@ else:
 # ==========================================
 st.markdown(f"""
 <style>
-    /* Hide Streamlit default header and footer */
     #MainMenu {{visibility: hidden;}}
     footer {{visibility: hidden;}}
     header {{visibility: hidden;}}
 
-    /* Global Font */
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
     html, body, [class*="css"] {{
         font-family: 'Inter', sans-serif;
     }}
 
-    /* Main Background */
     .stApp {{
         background-color: {bg_color};
         color: {text_color};
     }}
 
-    /* Container Spacing */
     .block-container {{
         max-width: 1100px;
         padding-top: 3rem;
         padding-bottom: 3rem;
     }}
 
-    /* Typography */
     h1, h2, h3 {{
         color: {text_color};
         font-weight: 700;
@@ -94,7 +89,6 @@ st.markdown(f"""
         font-size: 16px;
     }}
 
-    /* Hero Section */
     .hero-container {{
         background: linear-gradient(135deg, {card_bg} 0%, {bg_color} 100%);
         border: 1px solid {border_color};
@@ -119,7 +113,6 @@ st.markdown(f"""
         margin-bottom: 20px;
     }}
 
-    /* Card Styles */
     .modern-card {{
         background-color: {card_bg};
         border: 1px solid {border_color};
@@ -129,7 +122,6 @@ st.markdown(f"""
         box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }}
 
-    /* --- FIXED FILE UPLOADER CSS --- */
     [data-testid="stFileUploader"] {{
         background-color: {card_bg} !important;
         border: 2px dashed {border_color} !important;
@@ -140,24 +132,20 @@ st.markdown(f"""
     [data-testid="stFileUploader"]:hover {{
         border-color: {accent} !important;
     }}
-    
     [data-testid="stFileUploader"] div {{
         color: {text_color} !important;
     }}
-    
     [data-testid="stFileUploader"] button {{
         background-color: {bg_color} !important;
         color: {text_color} !important;
         border: 1px solid {border_color} !important;
         border-radius: 8px !important;
     }}
-    
     [data-testid="stFileUploader"] button:hover {{
         border-color: {accent} !important;
         color: {accent} !important;
     }}
 
-    /* Main Buttons */
     .stButton > button {{
         background-color: {accent};
         color: white;
@@ -176,7 +164,6 @@ st.markdown(f"""
         box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3);
     }}
 
-    /* Download Button */
     .stDownloadButton > button {{
         background-color: transparent;
         color: {accent};
@@ -190,20 +177,11 @@ st.markdown(f"""
         color: white;
     }}
 
-    /* Image Result Cards */
-    .image-card {{
-        background-color: {card_bg};
-        border: 1px solid {border_color};
-        border-radius: 12px;
-        padding: 15px;
-        text-align: center;
-    }}
-    .image-card img {{
+    /* Image Result Fix */
+    [data-testid="stImage"] img {{
         border-radius: 8px;
-    }}
-
-    .element-container {{
-        margin-bottom: 1rem;
+        border: 1px solid {border_color};
+        object-fit: cover;
     }}
 </style>
 """, unsafe_allow_html=True)
@@ -255,11 +233,10 @@ st.markdown(f"""
 # ==========================================
 st.markdown("### 📤 Upload Image")
 
-# Yahan humne saari common image types add kar di hain
 uploaded_file = st.file_uploader(
     "Drag and drop your grayscale image here",
     type=["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "jfif", "heic"],
-    help="Supported formats: JPG, JPEG, PNG, WEBP, BMP, TIFF. (Other formats are also auto-detected)."
+    help="Supported formats: JPG, JPEG, PNG, WEBP, BMP, TIFF."
 )
 
 # ==========================================
@@ -267,10 +244,8 @@ uploaded_file = st.file_uploader(
 # ==========================================
 if uploaded_file is not None:
     try:
-        # Open image, convert to RGB first (to handle transparent webp/pngs), then to L (grayscale)
         image = Image.open(uploaded_file)
         
-        # Agar image RGBA (transparent) hai to usko RGB background pe le aao
         if image.mode in ("RGBA", "P"):
             background = Image.new("RGB", image.size, (255, 255, 255))
             background.paste(image, mask=image.split()[3] if image.mode == "RGBA" else None)
@@ -279,7 +254,6 @@ if uploaded_file is not None:
         grayscale_image = image.convert("L")
         original_size = grayscale_image.size
         
-        # Preprocess
         resized_image = grayscale_image.resize((256, 256))
         image_array = np.array(resized_image, dtype=np.float32) / 255.0
         model_input = np.expand_dims(image_array, axis=(0, -1))
@@ -299,21 +273,22 @@ if uploaded_file is not None:
             # Display Results
             st.markdown("### 🖼️ Results")
             
-            col1, col2 = st.columns(2, gap="large")
+            # Container for side by side
+            col1, col2 = st.columns(2, gap="medium")
 
             with col1:
-                st.markdown("**Original (Grayscale)**")
+                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>Original (Grayscale)</p>", unsafe_allow_html=True)
                 st.image(grayscale_image, use_container_width=True)
 
             with col2:
-                st.markdown("**AI Generated (Colorized)**")
+                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>AI Generated (Colorized)</p>", unsafe_allow_html=True)
                 st.image(colorized_image, use_container_width=True)
 
             # Download Result
+            st.write("") # Spacer
             buffer = io.BytesIO()
             colorized_image.save(buffer, format="PNG")
             
-            st.write("") # Spacer
             st.download_button(
                 label="⬇️ Download Colorized Image",
                 data=buffer.getvalue(),
@@ -321,7 +296,7 @@ if uploaded_file is not None:
                 mime="image/png",
                 use_container_width=True
             )
-            
+
     except Exception as error:
         st.error(f"❌ Unable to process image. Please ensure it is a valid image file. Error: {error}")
 
