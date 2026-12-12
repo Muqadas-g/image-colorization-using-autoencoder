@@ -1,7 +1,7 @@
 import streamlit as st
 import tensorflow as tf
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance
 from pathlib import Path
 import io
 
@@ -38,24 +38,23 @@ with st.sidebar:
     st.markdown("### ℹ️ About")
     st.info("Upload a grayscale image and let our Deep Learning model bring it to life with vibrant colors.")
 
-# Define Color Palettes based on Theme
 if theme == "Dark":
     bg_color = "#0E1117"
     card_bg = "#1E232E"
     text_color = "#FAFAFA"
     muted_text = "#A0AABF"
-    accent = "#8B5CF6" # Purple
+    accent = "#8B5CF6"
     border_color = "#2D3748"
 else:
     bg_color = "#F9FAFB"
     card_bg = "#FFFFFF"
     text_color = "#111827"
     muted_text = "#6B7280"
-    accent = "#6D28D9" # Purple
+    accent = "#6D28D9"
     border_color = "#E5E7EB"
 
 # ==========================================
-# 3. CUSTOM CSS (Professional UI)
+# 3. CUSTOM CSS
 # ==========================================
 st.markdown(f"""
 <style>
@@ -177,7 +176,6 @@ st.markdown(f"""
         color: white;
     }}
 
-    /* Image Result Fix */
     [data-testid="stImage"] img {{
         border-radius: 8px;
         border: 1px solid {border_color};
@@ -187,7 +185,7 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 4. LOAD TRAINED AUTOENCODER MODEL
+# 4. LOAD MODEL
 # ==========================================
 @st.cache_resource(show_spinner=False)
 def load_model():
@@ -200,12 +198,12 @@ def load_model():
     elif saved_model.exists():
         model_path = saved_model
     else:
-        raise FileNotFoundError("⚠️ Trained model file not found. Please ensure the .keras file is in the same folder.")
+        raise FileNotFoundError("⚠️ Trained model file not found.")
 
     return tf.keras.models.load_model(model_path)
 
 # ==========================================
-# 5. APPLICATION HEADER
+# 5. HEADER
 # ==========================================
 st.markdown("""
 <div class="hero-container">
@@ -216,7 +214,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 6. PROJECT INTRODUCTION
+# 6. INTRODUCTION
 # ==========================================
 st.markdown("### 📖 How it works")
 st.markdown(f"""
@@ -229,10 +227,9 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 7. IMAGE UPLOAD SECTION
+# 7. UPLOAD SECTION
 # ==========================================
 st.markdown("### 📤 Upload Image")
-
 uploaded_file = st.file_uploader(
     "Drag and drop your grayscale image here",
     type=["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "jfif", "heic"],
@@ -240,7 +237,7 @@ uploaded_file = st.file_uploader(
 )
 
 # ==========================================
-# 8. IMAGE COLORIZATION
+# 8. PROCESSING
 # ==========================================
 if uploaded_file is not None:
     try:
@@ -268,12 +265,26 @@ if uploaded_file is not None:
                 output_image = np.clip(prediction[0] * 255, 0, 255).astype(np.uint8)
                 colorized_image = Image.fromarray(output_image).resize(original_size)
 
+                # --- POST-PROCESSING (Enhancement) ---
+                # Yahan hum image ko thoda sharp aur vibrant bana rahe hain
+                # taake model ki blurriness thodi kam ho
+                
+                # 1. Sharpness barhao
+                enhancer_sharpness = ImageEnhance.Sharpness(colorized_image)
+                colorized_image = enhancer_sharpness.enhance(2.0) # 2.0 ka matlab double sharp
+                
+                # 2. Contrast barhao (rangon ko ubharne ke liye)
+                enhancer_contrast = ImageEnhance.Contrast(colorized_image)
+                colorized_image = enhancer_contrast.enhance(1.2)
+                
+                # 3. Saturation barhao (colors ko vibrant karne ke liye)
+                enhancer_color = ImageEnhance.Color(colorized_image)
+                colorized_image = enhancer_color.enhance(1.3)
+                # -------------------------------------
+
             st.success("🎉 Your colorized image is ready!")
 
-            # Display Results
             st.markdown("### 🖼️ Results")
-            
-            # Container for side by side
             col1, col2 = st.columns(2, gap="medium")
 
             with col1:
@@ -281,11 +292,10 @@ if uploaded_file is not None:
                 st.image(grayscale_image, use_container_width=True)
 
             with col2:
-                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>AI Generated (Colorized)</p>", unsafe_allow_html=True)
+                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>AI Generated (Enhanced)</p>", unsafe_allow_html=True)
                 st.image(colorized_image, use_container_width=True)
 
-            # Download Result
-            st.write("") # Spacer
+            st.write("") 
             buffer = io.BytesIO()
             colorized_image.save(buffer, format="PNG")
             
@@ -298,7 +308,7 @@ if uploaded_file is not None:
             )
 
     except Exception as error:
-        st.error(f"❌ Unable to process image. Please ensure it is a valid image file. Error: {error}")
+        st.error(f"❌ Unable to process image. Error: {error}")
 
 # ==========================================
 # 9. FOOTER
