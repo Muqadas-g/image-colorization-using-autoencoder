@@ -98,3 +98,41 @@ The model was evaluated on the test set using multiple metrics.
 
 ```bash
 git clone https://github.com/Muqadas-g/image-colorization-using-autoencoder.git
+2. Open the project folder
+bash
+cd image-colorization-using-autoencoder
+3. Install dependencies
+bash
+pip install -r requirements.txt
+4. Run the Streamlit application
+bash
+streamlit run app.py
+📁 Repository Structure
+text
+image-colorization-using-autoencoder/
+│
+├── Image_Colorization_Using_Convolutional_Autoencoder.ipynb
+├── app.py
+├── final_colorization_model.keras   # Final Advanced VGG16 U-Net Model (11.31 MB)
+├── requirements.txt
+└── README.md
+🧪 How to Use the Application
+Upload Image(s): Drag and drop one or multiple grayscale images.
+
+Adjust Enhancements (Optional): Use sliders to adjust Sharpness, Contrast, and Color Saturation.
+
+Generate: Click "✨ Generate Colorized Image(s)".
+
+Compare: View side-by-side results and use the Before & After slider.
+
+Download: Download the colorized image in PNG or JPG format.
+
+History: View the list of processed images and processing times.
+
+👩‍💻 Developer
+Muqadas Imtiaz
+
+GitHub: @Muqadas-g
+
+🎓 Project Category
+Deep Learning | Computer Vision | Image Processing | Artificial Intelligence
