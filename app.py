@@ -4,6 +4,7 @@ import numpy as np
 from PIL import Image, ImageEnhance
 from pathlib import Path
 import io
+import time
 
 # ==========================================
 # 1. PAGE CONFIGURATION
@@ -20,6 +21,8 @@ st.set_page_config(
 # ==========================================
 if "theme" not in st.session_state:
     st.session_state.theme = "Light"
+if "history" not in st.session_state:
+    st.session_state.history = []
 
 with st.sidebar:
     st.markdown("<h1 style='text-align: center; margin-bottom: 0;'>🎨 Chromify AI</h1>", unsafe_allow_html=True)
@@ -36,7 +39,7 @@ with st.sidebar:
     
     st.divider()
     st.markdown("### ℹ️ About")
-    st.info("Upload a grayscale image and let our Deep Learning model bring it to life with vibrant colors.")
+    st.info("Advanced U-Net Autoencoder with Skip Connections, trained on ImageNet 256x256 using MAE + SSIM + VGG16 Perceptual Loss. Note: Model predicts probable colors, not guaranteed realistic colors.")
 
 if theme == "Dark":
     bg_color = "#0E1117"
@@ -73,7 +76,7 @@ st.markdown(f"""
     }}
 
     .block-container {{
-        max-width: 1100px;
+        max-width: 1150px;
         padding-top: 3rem;
         padding-bottom: 3rem;
     }}
@@ -185,22 +188,18 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 4. LOAD MODEL
+# 4. LOAD MODEL (Strictly final model)
 # ==========================================
 @st.cache_resource(show_spinner=False)
 def load_model():
     base_path = Path(__file__).parent
-    best_model = base_path / "best_colorization_model.keras"
-    saved_model = base_path / "colorization_autoencoder.keras"
-
-    if best_model.exists():
-        model_path = best_model
-    elif saved_model.exists():
-        model_path = saved_model
-    else:
-        raise FileNotFoundError("⚠️ Trained model file not found.")
-
-    return tf.keras.models.load_model(model_path)
+    final_model = base_path / "final_colorization_model.keras"
+    
+    if not final_model.exists():
+        raise FileNotFoundError("⚠️ 'final_colorization_model.keras' not found. Please place the trained model file in the project folder.")
+    
+    # compile=False important hai taake custom loss functions ki wajah se error na aaye
+    return tf.keras.models.load_model(final_model, compile=False)
 
 # ==========================================
 # 5. HEADER
@@ -209,7 +208,7 @@ st.markdown("""
 <div class="hero-container">
     <div class="hero-title">Chromify AI</div>
     <div class="hero-subtitle">Bring your black-and-white memories to life.</div>
-    <p style="font-size: 14px; margin-top: 15px;">Powered by Deep Learning & Convolutional Autoencoders</p>
+    <p style="font-size: 14px; margin-top: 15px;">Advanced U-Net Autoencoder + Skip Connections + VGG16 Perceptual Loss</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -220,103 +219,165 @@ st.markdown("### 📖 How it works")
 st.markdown(f"""
 <div class="modern-card">
     <p style="margin: 0;">
-        This application uses a <b>Convolutional Autoencoder</b> to convert grayscale images into vibrant RGB images. 
-        Simply upload a black-and-white photo, and our AI will predict the most likely colors for every pixel.
+        This application uses an advanced <b>U-Net style Convolutional Autoencoder</b> with <b>Skip Connections</b>, 
+        trained on ImageNet 256x256 using a combined loss of <b>MAE + SSIM + VGG16 Perceptual Loss</b>. 
+        Upload a grayscale image and our AI will predict probable colors for every pixel. 
+        <i>Note: Colorization results are model predictions, not guaranteed to be perfectly realistic.</i>
     </p>
 </div>
 """, unsafe_allow_html=True)
 
 # ==========================================
-# 7. UPLOAD SECTION
+# 7. UPLOAD SECTION (Multiple Images)
 # ==========================================
-st.markdown("### 📤 Upload Image")
-uploaded_file = st.file_uploader(
-    "Drag and drop your grayscale image here",
+st.markdown("### 📤 Upload Image(s)")
+uploaded_files = st.file_uploader(
+    "Drag and drop your grayscale images here",
     type=["jpg", "jpeg", "png", "webp", "bmp", "tiff", "tif", "jfif", "heic"],
-    help="Supported formats: JPG, JPEG, PNG, WEBP, BMP, TIFF."
+    help="Supported formats: JPG, JPEG, PNG, WEBP, BMP, TIFF. You can upload multiple images.",
+    accept_multiple_files=True
 )
+
+# Reset button
+if st.button("🔄 Reset / Clear Uploads"):
+    st.session_state.history = []
+    st.rerun()
 
 # ==========================================
 # 8. PROCESSING
 # ==========================================
-if uploaded_file is not None:
-    try:
-        image = Image.open(uploaded_file)
-        
-        if image.mode in ("RGBA", "P"):
-            background = Image.new("RGB", image.size, (255, 255, 255))
-            background.paste(image, mask=image.split()[3] if image.mode == "RGBA" else None)
-            image = background
+if uploaded_files:
+    # Enhancement controls
+    st.markdown("### 🎚️ Post-Processing Adjustments (Optional)")
+    col_e1, col_e2, col_e3 = st.columns(3)
+    with col_e1:
+        sharpness = st.slider("Sharpness", 0.5, 3.0, 1.5, 0.1)
+    with col_e2:
+        contrast = st.slider("Contrast", 0.5, 2.0, 1.1, 0.05)
+    with col_e3:
+        color_sat = st.slider("Color Saturation", 0.5, 2.0, 1.2, 0.05)
 
-        grayscale_image = image.convert("L")
-        original_size = grayscale_image.size
-        
-        resized_image = grayscale_image.resize((256, 256))
-        image_array = np.array(resized_image, dtype=np.float32) / 255.0
-        model_input = np.expand_dims(image_array, axis=(0, -1))
-
-        st.success(f"✅ Image uploaded successfully! ({uploaded_file.name})")
-        
-        if st.button("✨ Generate Colorized Image", use_container_width=True):
-            with st.spinner("🎨 AI is painting your image... Please wait."):
-                model = load_model()
-                prediction = model.predict(model_input, verbose=0)
-                
-                output_image = np.clip(prediction[0] * 255, 0, 255).astype(np.uint8)
-                colorized_image = Image.fromarray(output_image).resize(original_size)
-
-                # --- POST-PROCESSING (Enhancement) ---
-                # Yahan hum image ko thoda sharp aur vibrant bana rahe hain
-                # taake model ki blurriness thodi kam ho
-                
-                # 1. Sharpness barhao
-                enhancer_sharpness = ImageEnhance.Sharpness(colorized_image)
-                colorized_image = enhancer_sharpness.enhance(2.0) # 2.0 ka matlab double sharp
-                
-                # 2. Contrast barhao (rangon ko ubharne ke liye)
-                enhancer_contrast = ImageEnhance.Contrast(colorized_image)
-                colorized_image = enhancer_contrast.enhance(1.2)
-                
-                # 3. Saturation barhao (colors ko vibrant karne ke liye)
-                enhancer_color = ImageEnhance.Color(colorized_image)
-                colorized_image = enhancer_color.enhance(1.3)
-                # -------------------------------------
-
-            st.success("🎉 Your colorized image is ready!")
-
-            st.markdown("### 🖼️ Results")
-            col1, col2 = st.columns(2, gap="medium")
-
-            with col1:
-                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>Original (Grayscale)</p>", unsafe_allow_html=True)
-                st.image(grayscale_image, use_container_width=True)
-
-            with col2:
-                st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>AI Generated (Enhanced)</p>", unsafe_allow_html=True)
-                st.image(colorized_image, use_container_width=True)
-
-            st.write("") 
-            buffer = io.BytesIO()
-            colorized_image.save(buffer, format="PNG")
+    if st.button("✨ Generate Colorized Image(s)", use_container_width=True):
+        try:
+            model = load_model()
             
-            st.download_button(
-                label="⬇️ Download Colorized Image",
-                data=buffer.getvalue(),
-                file_name="chromify_colorized.png",
-                mime="image/png",
-                use_container_width=True
-            )
+            for uploaded_file in uploaded_files:
+                start_time = time.time()
+                
+                image = Image.open(uploaded_file)
+                
+                # Transparent images ko white background pe le aao
+                if image.mode in ("RGBA", "P"):
+                    background = Image.new("RGB", image.size, (255, 255, 255))
+                    background.paste(image, mask=image.split()[3] if image.mode == "RGBA" else None)
+                    image = background
 
-    except Exception as error:
-        st.error(f"❌ Unable to process image. Error: {error}")
+                grayscale_image = image.convert("L")
+                original_size = grayscale_image.size
+                
+                resized_image = grayscale_image.resize((256, 256))
+                image_array = np.array(resized_image, dtype=np.float32) / 255.0
+                model_input = np.expand_dims(image_array, axis=(0, -1))
+
+                with st.spinner(f"🎨 AI is painting {uploaded_file.name}..."):
+                    prediction = model.predict(model_input, verbose=0)
+                    
+                    output_image = np.clip(prediction[0] * 255, 0, 255).astype(np.uint8)
+                    colorized_image = Image.fromarray(output_image).resize(original_size)
+
+                    # Enhancement
+                    colorized_image = ImageEnhance.Sharpness(colorized_image).enhance(sharpness)
+                    colorized_image = ImageEnhance.Contrast(colorized_image).enhance(contrast)
+                    colorized_image = ImageEnhance.Color(colorized_image).enhance(color_sat)
+
+                elapsed = time.time() - start_time
+                
+                # History save karo
+                st.session_state.history.append({
+                    "name": uploaded_file.name,
+                    "time": elapsed,
+                    "original_size": original_size,
+                    "format": image.format if hasattr(image, 'format') else 'N/A'
+                })
+
+                st.success(f"✅ {uploaded_file.name} colorized in {elapsed:.2f} seconds!")
+
+                st.markdown("### 🖼️ Results")
+                
+                # Side by side comparison
+                col1, col2 = st.columns(2, gap="medium")
+
+                with col1:
+                    st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>Original (Grayscale)</p>", unsafe_allow_html=True)
+                    st.image(grayscale_image, use_container_width=True)
+
+                with col2:
+                    st.markdown(f"<p style='text-align: center; font-weight: 600; color: {text_color};'>AI Generated (Colorized)</p>", unsafe_allow_html=True)
+                    st.image(colorized_image, use_container_width=True)
+
+                # Before & After Slider
+                st.markdown("**🔄 Before & After Comparison**")
+                blend_ratio = st.slider("Move slider to compare", 0.0, 1.0, 0.5, 0.01, key=f"blend_{uploaded_file.name}")
+                
+                blended = Image.blend(grayscale_image.convert("RGB"), colorized_image, blend_ratio)
+                st.image(blended, use_container_width=True)
+
+                # Download buttons
+                st.write("")
+                col_d1, col_d2 = st.columns(2)
+                
+                buffer_png = io.BytesIO()
+                colorized_image.save(buffer_png, format="PNG")
+                
+                buffer_jpg = io.BytesIO()
+                colorized_image.convert("RGB").save(buffer_jpg, format="JPEG", quality=95)
+                
+                with col_d1:
+                    st.download_button(
+                        label="⬇️ Download PNG",
+                        data=buffer_png.getvalue(),
+                        file_name=f"chromify_{uploaded_file.name.split('.')[0]}.png",
+                        mime="image/png",
+                        use_container_width=True
+                    )
+                with col_d2:
+                    st.download_button(
+                        label="⬇️ Download JPG",
+                        data=buffer_jpg.getvalue(),
+                        file_name=f"chromify_{uploaded_file.name.split('.')[0]}.jpg",
+                        mime="image/jpeg",
+                        use_container_width=True
+                    )
+
+                st.markdown("---")
+
+        except FileNotFoundError as e:
+            st.error(f"❌ {e}")
+        except Exception as error:
+            st.error(f"❌ Unable to process image. Error: {error}")
 
 # ==========================================
-# 9. FOOTER
+# 9. IMAGE HISTORY
+# ==========================================
+if st.session_state.history:
+    st.markdown("### 📜 Image History")
+    st.markdown(f"""
+    <div class="modern-card">
+        <p style='margin: 0;'>Total images processed in this session: <b>{len(st.session_state.history)}</b></p>
+    </div>
+    """, unsafe_allow_html=True)
+    
+    for item in st.session_state.history:
+        st.markdown(f"- **{item['name']}** | Size: {item['original_size']} | Time: {item['time']:.2f}s | Format: {item['format']}")
+
+# ==========================================
+# 10. FOOTER
 # ==========================================
 st.divider()
 st.markdown(f"""
 <div style="text-align:center; padding:20px; color: {muted_text}; font-size: 14px;">
     <b>Chromify AI</b> &copy; 2024<br>
-    Built with Python, TensorFlow and Streamlit
+    Built with Python, TensorFlow and Streamlit<br>
+    <i>Model: Advanced U-Net Autoencoder (MAE + SSIM + VGG16 Perceptual Loss)</i>
 </div>
 """, unsafe_allow_html=True)
